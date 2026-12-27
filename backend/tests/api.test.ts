@@ -88,3 +88,221 @@ describe('socket', () => {
     late.close();
   });
 });
+
+
+describe('incident socket', () => {
+  it('allows a joined participant to enter an incident room', async () => {
+    const created = await request(app.app)
+      .post('/api/incidents')
+      .send({
+        title: 'Drone Emergency',
+        ownerName: 'Commander',
+      });
+
+    expect(created.status).toBe(201);
+
+    const incident = created.body.incident;
+    const participantToken = created.body.participantToken;
+
+    expect(participantToken).toBeDefined();
+
+    const client = await connect({});
+
+    const joined = new Promise<unknown>((resolve) => {
+      client.once('incident:joined', resolve);
+    });
+
+    client.emit('incident:join', {
+      incidentId: incident.id,
+      participantToken,
+    });
+
+    const result = await joined as {
+      incidentId: string;
+      participant: { name: string };
+      participants: Array<{ name: string }>;
+    };
+
+    expect(result.incidentId).toBe(incident.id);
+    expect(result.participant.name).toBe('Commander');
+    expect(result.participants).toHaveLength(1);
+    expect(result.participants[0].name).toBe('Commander');
+
+    client.close();
+  });
+
+  it('rejects an invalid participant token', async () => {
+    const created = await request(app.app)
+      .post('/api/incidents')
+      .send({
+        title: 'Drone Emergency',
+        ownerName: 'Commander',
+      });
+
+    const incident = created.body.incident;
+    const client = await connect({});
+
+    const error = new Promise<{ message: string }>((resolve) => {
+      client.once('incident:error', resolve);
+    });
+
+    client.emit('incident:join', {
+      incidentId: incident.id,
+      participantToken: 'invalid-token',
+    });
+
+    const result = await error;
+
+    expect(result.message).toBe(
+      'Invalid participant credentials or incident is closed',
+    );
+
+    client.close();
+  });
+
+  it('rejects joining a nonexistent incident', async () => {
+    const client = await connect({});
+
+    const error = new Promise<{ message: string }>((resolve) => {
+      client.once('incident:error', resolve);
+    });
+
+    client.emit('incident:join', {
+      incidentId: 'nonexistent-incident',
+      participantToken: 'invalid-token',
+    });
+
+    const result = await error;
+
+    expect(result.message).toBe(
+      'Invalid participant credentials or incident is closed',
+    );
+
+    client.close();
+  });
+
+    it('broadcasts a message to all participants in an incident', async () => {
+    const created = await request(app.app)
+      .post('/api/incidents')
+      .send({
+        title: 'Messaging Test',
+        ownerName: 'Commander',
+      });
+
+    const incident = created.body.incident;
+    const ownerToken = created.body.participantToken;
+
+    const joined = await request(app.app)
+      .post('/api/incidents/join')
+      .send({
+        invitationToken: incident.invitationToken,
+        name: 'Responder',
+      });
+
+    const responderToken = joined.body.participantToken;
+
+    const commander = await connect({});
+    const responder = await connect({});
+
+    const commanderJoined = new Promise((resolve) =>
+      commander.once('incident:joined', resolve),
+    );
+    commander.emit('incident:join', {
+      incidentId: incident.id,
+      participantToken: ownerToken,
+    });
+    await commanderJoined;
+
+    const responderJoined = new Promise((resolve) =>
+      responder.once('incident:joined', resolve),
+    );
+    responder.emit('incident:join', {
+      incidentId: incident.id,
+      participantToken: responderToken,
+    });
+    await responderJoined;
+
+    const commanderMessage = new Promise<any>((resolve) =>
+      commander.once('incident:new-message', resolve),
+    );
+
+    const responderMessage = new Promise<any>((resolve) =>
+      responder.once('incident:new-message', resolve),
+    );
+
+    commander.emit('incident:send-message', {
+      message: 'Drone located near landing zone',
+    });
+
+    const [message1, message2] = await Promise.all([
+      commanderMessage,
+      responderMessage,
+    ]);
+
+    expect(message1.data.message).toBe(
+      'Drone located near landing zone',
+    );
+    expect(message2.id).toBe(message1.id);
+    expect(message2.actorName).toBe('Commander');
+
+    commander.close();
+    responder.close();
+  });
+
+  it('rejects messages from sockets that have not joined an incident', async () => {
+    const client = await connect({});
+
+    const error = new Promise<{ message: string }>((resolve) => {
+      client.once('incident:error', resolve);
+    });
+
+    client.emit('incident:send-message', {
+      message: 'Unauthorized message',
+    });
+
+    const result = await error;
+
+    expect(result.message).toBe(
+      'Join an incident before sending messages',
+    );
+
+    client.close();
+  });
+
+  it('rejects empty socket messages', async () => {
+    const created = await request(app.app)
+      .post('/api/incidents')
+      .send({
+        title: 'Messaging Test',
+        ownerName: 'Commander',
+      });
+
+    const incident = created.body.incident;
+    const client = await connect({});
+
+    const joined = new Promise((resolve) =>
+      client.once('incident:joined', resolve),
+    );
+
+    client.emit('incident:join', {
+      incidentId: incident.id,
+      participantToken: created.body.participantToken,
+    });
+
+    await joined;
+
+    const error = new Promise<{ message: string }>((resolve) => {
+      client.once('incident:error', resolve);
+    });
+
+    client.emit('incident:send-message', {
+      message: '   ',
+    });
+
+    const result = await error;
+
+    expect(result.message).toBe('Message cannot be empty');
+
+    client.close();
+  });
+});

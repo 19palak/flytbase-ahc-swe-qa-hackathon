@@ -3,3 +3,9 @@ dist
 .env
 *.log
 .DS_Store
+
+# SQLite runtime data
+backend/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

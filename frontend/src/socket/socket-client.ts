@@ -108,6 +108,38 @@ export class SocketClient {
     this.status = s;
     for (const l of this.statusListeners) l(s);
   }
+
+    /** Listen to a custom Socket.IO event. */
+  onEvent(event: string, handler: Handler): () => void {
+    let set = this.handlers.get(event);
+
+    if (!set) {
+      set = new Set();
+      this.handlers.set(event, set);
+    }
+
+    set.add(handler);
+
+    return () => {
+      const current = this.handlers.get(event);
+      if (!current) return;
+
+      current.delete(handler);
+
+      if (current.size === 0) {
+        this.handlers.delete(event);
+      }
+    };
+  }
+
+  /** Emit a custom Socket.IO event to the server. */
+  emitEvent(event: string, payload?: unknown): void {
+    if (!this.socket?.connected) {
+      throw new Error('Socket is not connected');
+    }
+
+    this.socket.emit(event, payload);
+  }
 }
 
 export const socketClient = new SocketClient();

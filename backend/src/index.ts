@@ -10,6 +10,8 @@ const { httpServer, sim, video } = createApp({
   videoRtspInternal: config.videoRtspInternal,
   videoWhepPublicUrl: config.videoWhepPublicUrl,
   videoSampleFiles: config.videoSampleFiles,
+  incidentDbPath:
+  process.env.INCIDENT_DB_PATH ?? './data/incidents.sqlite',
 });
 
 httpServer.listen(config.port, () => {

@@ -138,4 +138,44 @@ describe('SocketClient', () => {
     fake.active = true;
     vi.useRealTimers();
   });
+
+    it('registers and dispatches custom incident events', () => {
+    const client = new SocketClient();
+    client.connect('http://x', 'org');
+
+    const handler = vi.fn();
+    const unsubscribe = client.onEvent('incident:new-message', handler);
+
+    const message = { id: 'event-1', message: 'Hello' };
+
+    for (const cb of fake.anyListeners) {
+      cb('incident:new-message', message);
+    }
+
+    expect(handler).toHaveBeenCalledWith(message);
+
+    unsubscribe();
+
+    for (const cb of fake.anyListeners) {
+      cb('incident:new-message', message);
+    }
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits custom incident events', () => {
+    const client = new SocketClient();
+    client.connect('http://x', 'org');
+
+    fake.connected = true;
+
+    const payload = {
+      incidentId: 'incident-1',
+      participantToken: 'token-1',
+    };
+
+    client.emitEvent('incident:join', payload);
+
+    expect(fake.emit).toHaveBeenCalledWith('incident:join', payload);
+  });
 });

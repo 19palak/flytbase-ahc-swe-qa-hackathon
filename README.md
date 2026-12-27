@@ -194,3 +194,85 @@ npm run dev
 http://localhost:5173 and the control panel on http://localhost:4000/dashboard.
 Hot reload works the same way. If the video tile says `off`, the video
 container is not running.
+
+cat >> README.md <<'EOF'
+
+---
+
+## 8. Incident Management and Coordination
+
+This project extends the original FlytBase Cockpit with a multi-user
+incident management and coordination system.
+
+### Features
+
+- Incident creation with title and description.
+- Invitation-based participant joining.
+- Commander and Responder roles with role-based permissions.
+- Real-time group chat using Socket.IO.
+- Private one-to-one participant messaging.
+- Incident activity timeline.
+- Interactive map markers and incident observations.
+- Commander-authorized incident closure.
+- SQLite persistence for incidents, participants, events and messages.
+
+### Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, Cesium |
+| Backend | Node.js, Express, TypeScript |
+| Real-time communication | Socket.IO |
+| Database | SQLite, better-sqlite3 |
+| Simulator | TypeScript |
+| Testing | Vitest |
+| Containerization | Docker, Docker Compose |
+
+### Running Locally
+
+Install dependencies:
+
+    npm install
+
+Start the video service:
+
+    docker compose up -d video
+
+Start the application:
+
+    npm run dev
+
+Open the application:
+
+- Cockpit: http://localhost:5173
+- Control panel: http://localhost:4000/dashboard
+- Incident management: http://localhost:5173/incidents
+
+### Incident Data Persistence
+
+Incident data is stored in SQLite at:
+
+    backend/data/incidents.sqlite
+
+The database is created automatically when the backend starts.
+Set INCIDENT_DB_PATH to customize its location.
+
+The local database files are excluded from Git.
+
+### Testing
+
+Run all workspace tests:
+
+    npm test
+
+Run backend tests:
+
+    npm run test -w backend
+
+Run TypeScript checks:
+
+    npm run typecheck
+
+Build the frontend:
+
+    npm run build -w frontend
